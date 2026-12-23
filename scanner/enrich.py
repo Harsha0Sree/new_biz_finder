@@ -70,15 +70,24 @@ def update_site(
     record: dict[str, Any],
     path=SITES,
 ) -> None:
-    """Merge one site record into sites.json.
+    """Merge one site record into sites.json."""
+    update_sites_batch({domain: record}, path=path)
+
+
+def update_sites_batch(
+    updates: dict[str, dict[str, Any]],
+    path=SITES,
+) -> None:
+    """Merge many site records into sites.json in one atomic write.
 
     Serialized across threads with `_sites_lock` and across processes with
-    an flock on a sibling lockfile, so a concurrent writer can never see a
-    torn read or overwrite an unrelated entry.
+    an flock on a sibling lockfile, avoiding O(N^2) full-file rewrites.
     """
+    if not updates:
+        return
     path = Path(path)
     with _sites_lock, _file_lock(path.with_suffix(path.suffix + ".lock")):
         payload = read_json(path, {"sites": {}})
         sites = payload.setdefault("sites", {})
-        sites[domain] = record
+        sites.update(updates)
         write_json(path, payload)

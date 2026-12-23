@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import csv
 import io
-from pathlib import Path
 
 from scanner.paths import CORPUS, SCORED, SCORES_CSV, source_evals
 from scanner.storage import read_json, write_json, write_text

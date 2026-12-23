@@ -16,7 +16,7 @@ import time
 from bs4 import BeautifulSoup
 
 from scanner.httpcache import fetch
-from scanner.paths import ARTICLES_INDEX
+from scanner.paths import ARTICLES_INDEX, SOURCE_TBSAASNEWS, source_index
 from scanner.storage import read_json, write_json
 
 TAG_CONFIGS = [
@@ -212,6 +212,17 @@ def crawl_incremental(existing_payload: dict) -> dict:
         "articles": updated_articles,
     }
     write_json(OUT, payload)
+    write_json(
+        source_index(SOURCE_TBSAASNEWS),
+        {
+            "source": SOURCE_TBSAASNEWS,
+            "fetched_at": payload["crawled_at"],
+            "crawled_at": payload["crawled_at"],
+            "max_page": payload["max_page"],
+            "article_count": len(updated_articles),
+        },
+        indent=2,
+    )
     print(
         f"\nIndex updated: added {total_new} new articles "
         f"(total {len(updated_articles)} articles).",
@@ -262,6 +273,17 @@ def crawl_full() -> dict:
         "articles": _sorted_articles(articles),
     }
     write_json(OUT, payload)
+    write_json(
+        source_index(SOURCE_TBSAASNEWS),
+        {
+            "source": SOURCE_TBSAASNEWS,
+            "fetched_at": payload["crawled_at"],
+            "crawled_at": payload["crawled_at"],
+            "max_page": payload["max_page"],
+            "article_count": len(articles),
+        },
+        indent=2,
+    )
     print(f"Wrote {OUT}: {len(articles)} articles; {len(errors)} errors")
     return payload
 

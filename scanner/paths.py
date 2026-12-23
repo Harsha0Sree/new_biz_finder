@@ -4,8 +4,10 @@ All paths are anchored to the repository root, so commands work from any
 working directory. Keep path knowledge here instead of repeating relative
 `Path("data/...")` constants across modules.
 
-Every source keeps its own folder under `data/sources/`. The merged corpus in
-`data/corpus.json` is what the downstream steps read.
+Every source keeps its own folder under `data/sources/`. Per-run snapshots and
+evaluations are segregated by session and source under `data/sessions/` and
+`data/council_evals/`. The merged corpus in `data/corpus.json` is what
+downstream steps read.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ PROMPTS = ROOT / "prompts"
 REPORTS = ROOT / "reports"
 
 SOURCES = DATA / "sources"
+SESSIONS = DATA / "sessions"
 
 SOURCE_TBSAASNEWS = "thesaasnews"
 SOURCE_TECHCRUNCH = "techcrunch"
@@ -45,6 +48,10 @@ DROPPED = SOURCES / SOURCE_TBSAASNEWS / "dropped.json"
 ARTICLES_PARSED = SOURCES / SOURCE_TBSAASNEWS / "articles_parsed.json"
 REJECTED = SOURCES / SOURCE_TBSAASNEWS / "rejected.json"
 
+# Product Hunt local snapshots
+PRODUCTHUNT_DEFAULT_HTML = DATA / "producthunt_2026.html"
+PRODUCTHUNT_SNAPSHOTS = SOURCES / SOURCE_PRODUCTHUNT / "snapshots"
+
 # The merged, deduplicated pipeline input.
 CORPUS = DATA / "corpus.json"
 
@@ -60,6 +67,10 @@ LLM_EVALS = DATA / "llm_evals"
 LLM_SCORED = DATA / "llm_scored.json"
 LLM_SCORES_CSV = DATA / "llm_scores.csv"
 LLM_SUMMARY = DATA / "llm_eval_summary.json"
+
+COUNCIL_EVALS = DATA / "council_evals"
+COUNCIL_CONFIG = DATA / "council_config.json"
+COUNCIL_PROMPT = PROMPTS / "council_system_prompt.txt"
 
 COMPANY_PROMPTS = DATA / "company_prompts"
 EVAL_BATCHES = DATA / "eval_batches"
@@ -98,3 +109,19 @@ def source_llm_evals(source: str) -> Path:
 
 def source_evals(source: str) -> Path:
     return EVALS / source
+
+
+def session_dir(session_id: str) -> Path:
+    return SESSIONS / session_id
+
+
+def session_source_dir(session_id: str, source: str) -> Path:
+    return SESSIONS / session_id / source
+
+
+def council_session_dir(session_id: str) -> Path:
+    return COUNCIL_EVALS / session_id
+
+
+def council_source_dir(session_id: str, source: str) -> Path:
+    return COUNCIL_EVALS / session_id / source

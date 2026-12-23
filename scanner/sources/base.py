@@ -196,9 +196,7 @@ def is_company_host(host: str | None) -> bool:
         return False
     if host.endswith(".techcrunch.com") or host.endswith(".linkedin.com"):
         return False
-    if host.endswith(".gov") or host.endswith(".gov.uk"):
-        return False
-    return True
+    return not (host.endswith(".gov") or host.endswith(".gov.uk"))
 
 
 class SourceAdapter(Protocol):

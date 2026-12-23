@@ -19,6 +19,7 @@ from scanner.models import Company
 from scanner.paths import source_articles
 from scanner.sources.base import (
     domain_of,
+    is_company_host,
     normalize_name,
     unique_slug,
     write_articles,
@@ -105,6 +106,7 @@ def _to_article(node: dict[str, Any]) -> dict[str, Any]:
         "url": str(node.get("url") or ""),
         "website": str(node.get("website") or ""),
         "votesCount": int(node.get("votesCount") or 0),
+        "commentsCount": int(node.get("commentsCount") or 0),
         "createdAt": str(node.get("createdAt") or ""),
         "topics": topics,
     }
@@ -165,8 +167,17 @@ def crawl(*, force: bool = False) -> dict[str, Any]:
 def _company_from_article(article: dict[str, Any], taken: set[str]) -> Company:
     """Map one saved Product Hunt post onto a Company record."""
     name = str(article.get("name") or "")
-    website = str(article.get("website") or article.get("url") or "")
     source_url = str(article.get("url") or "")
+    raw_website = str(article.get("website") or "").strip()
+    candidate_domain = domain_of(raw_website)
+    if not raw_website or not is_company_host(candidate_domain):
+        website = source_url or raw_website
+        domain = None
+        flags = ["no_website"]
+    else:
+        website = raw_website
+        domain = candidate_domain
+        flags = []
     description = str(article.get("tagline") or "").strip()
     if not description:
         description = _first_sentence(str(article.get("description") or ""))
@@ -186,7 +197,7 @@ def _company_from_article(article: dict[str, Any], taken: set[str]) -> Company:
         "date": str(article.get("createdAt") or "")[:10],
         "company": name,
         "normalized_name": normalize_name(name),
-        "domain": domain_of(website),
+        "domain": domain,
         "website": website,
         "description": description,
         "raised_raw": "",
@@ -199,10 +210,11 @@ def _company_from_article(article: dict[str, Any], taken: set[str]) -> Company:
         "software_category": software_category,
         "batch": "",
         "upvotes": int(article.get("votesCount") or 0),
+        "comments_count": int(article.get("commentsCount") or 0),
         "employee_range": "",
         "work_type": "",
         "location": "",
-        "flags": ["no_website"] if not article.get("website") else [],
+        "flags": flags,
         "duplicate_of_previous": False,
     }
 
@@ -227,8 +239,137 @@ def extract() -> list[Company]:
     return companies
 
 
+
+
+def _parse_vote_count(text: str) -> int | None:
+    cleaned = text.replace(",", "").strip()
+    if re.fullmatch(r"\d{1,6}", cleaned):
+        return int(cleaned)
+    return None
+
+
+def parse_leaderboard_html(html_text: str, *, year: int = _YEAR, min_votes: int = _VOTE_CUTOFF) -> list[dict[str, Any]]:
+    """Extract products strictly above `min_votes` from a saved Product Hunt leaderboard HTML."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html_text, "lxml")
+    results: list[dict[str, Any]] = []
+    seen_slugs: set[str] = set()
+
+    for section in soup.find_all("section"):
+        link = section.find("a", href=re.compile(r"^/products/[^/?#]+$"))
+        if not link:
+            continue
+        href = str(link.get("href") or "").strip()
+        prod_slug = href.rsplit("/", 1)[-1]
+        if not prod_slug or prod_slug in seen_slugs:
+            continue
+
+        tokens = [t.strip() for t in section.stripped_strings if t.strip() and t.strip() != "•"]
+        if len(tokens) < 2:
+            continue
+
+        # trailing integer is votesCount; preceding integer is typically commentsCount
+        trailing_nums: list[int] = []
+        for tok in reversed(tokens):
+            val = _parse_vote_count(tok)
+            if val is not None:
+                trailing_nums.append(val)
+            else:
+                break
+        if not trailing_nums:
+            continue
+        votes = trailing_nums[0]
+        comments = trailing_nums[1] if len(trailing_nums) > 1 else 0
+        if votes <= min_votes:
+            continue
+
+        body_tokens = tokens[: len(tokens) - len(trailing_nums)]
+        name = body_tokens[0] if body_tokens else prod_slug
+        tagline = body_tokens[1] if len(body_tokens) > 1 else ""
+        topics = [{"name": t} for t in body_tokens[2:] if len(t) <= 40]
+
+        seen_slugs.add(prod_slug)
+        results.append(
+            {
+                "name": name,
+                "tagline": tagline,
+                "description": tagline,
+                "url": f"https://www.producthunt.com{href}",
+                "website": "",
+                "votesCount": votes,
+                "commentsCount": comments,
+                "createdAt": f"{year}-01-01T00:00:00Z",
+                "topics": topics,
+                "source_mode": "html_snapshot",
+            }
+        )
+
+    results.sort(key=lambda item: int(item.get("votesCount") or 0), reverse=True)
+    return results
+
+
+def crawl_from_snapshots(paths: list[Any] | None = None) -> dict[str, Any]:
+    """Parse saved Product Hunt leaderboard HTML snapshots into articles.json + index.json."""
+    from pathlib import Path as _Path
+
+    from scanner.paths import PRODUCTHUNT_DEFAULT_HTML, PRODUCTHUNT_SNAPSHOTS
+
+    candidates: list[_Path] = []
+    if paths:
+        candidates.extend(_Path(p) for p in paths)
+    else:
+        if PRODUCTHUNT_DEFAULT_HTML.exists():
+            candidates.append(PRODUCTHUNT_DEFAULT_HTML)
+        if PRODUCTHUNT_SNAPSHOTS.exists():
+            candidates.extend(sorted(PRODUCTHUNT_SNAPSHOTS.glob("*.html")))
+
+    by_url: dict[str, dict[str, Any]] = {}
+    used: list[str] = []
+    for path in candidates:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        parsed = parse_leaderboard_html(text, year=_YEAR, min_votes=_VOTE_CUTOFF)
+        used.append(str(path))
+        for item in parsed:
+            url = item["url"]
+            prev = by_url.get(url)
+            if prev is None or int(item["votesCount"]) > int(prev.get("votesCount") or 0):
+                by_url[url] = item
+
+    if not by_url:
+        return {}
+    articles = sorted(by_url.values(), key=lambda x: int(x.get("votesCount") or 0), reverse=True)
+    index = {
+        "crawled_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "year": _YEAR,
+        "mode": "html_snapshot",
+        "vote_cutoff": _VOTE_CUTOFF,
+        "snapshots": used,
+        "qualifying": len(articles),
+    }
+    write_articles(SOURCE, articles)
+    write_index(SOURCE, index)
+    return index
+
+
+def crawl_with_fallback(*, force: bool = False) -> dict[str, Any]:
+    """Try official GraphQL API when PRODUCTHUNT_TOKEN is set, else parse local HTML snapshots."""
+    if (os.environ.get("PRODUCTHUNT_TOKEN") or "").strip():
+        return crawl(force=force)
+    index = crawl_from_snapshots()
+    if index:
+        print(
+            f"producthunt: parsed {index['qualifying']} products >{_VOTE_CUTOFF} upvotes "
+            f"from {len(index['snapshots'])} snapshot(s) (set PRODUCTHUNT_TOKEN for full live API crawl)"
+        )
+        return index
+    return crawl(force=force)
+
+
 if __name__ == "__main__":
-    _index = crawl()
+    _index = crawl_with_fallback()
     if _index:
         _companies = extract()
         print(f"producthunt: wrote {len(_companies)} company records")

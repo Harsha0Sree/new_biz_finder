@@ -4,7 +4,6 @@ import httpx
 import pytest
 
 import scanner.llm_analyzer as la
-
 from scanner.llm import (
     LLMClient,
     extract_json_payload,
@@ -12,7 +11,6 @@ from scanner.llm import (
 )
 from scanner.llm_analyzer import (
     assemble_company_context,
-    get_pipeline_companies,
     is_raised_in_year,
     load_system_prompt,
 )

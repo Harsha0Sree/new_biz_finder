@@ -70,6 +70,7 @@ class Company(TypedDict, total=False):
     duplicate_of_previous: bool
     batch: str
     upvotes: int
+    comments_count: int
     employee_range: str
     work_type: str
     location: str

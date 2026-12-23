@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import html
-import json
 import os
 import re
 import time
@@ -35,13 +34,12 @@ from scanner.sources.base import (
     domain_of,
     is_company_host,
     normalize_name,
-    slugify,
     unique_slug,
     write_articles,
     write_companies,
     write_index,
 )
-from scanner.storage import read_json, write_json
+from scanner.storage import read_json
 
 SOURCE = SOURCE_TECHCRUNCH
 QUALIFICATION = "every company named in a 2026 TechCrunch article"
@@ -157,9 +155,7 @@ def _looks_like_company_name(name: str) -> bool:
         return False
     if re.search(r"\b\d{2,}\b", name):
         return False
-    if name.lower() in COMPANY_STOPWORDS:
-        return False
-    return True
+    return name.lower() not in COMPANY_STOPWORDS
 
 
 def _name_tokens(name: str) -> set[str]:
@@ -176,10 +172,7 @@ def _domain_carries_name(name: str, domain: str) -> bool:
     if not label:
         return False
     compact = label
-    for token in _name_tokens(name):
-        if token in compact:
-            return True
-    return False
+    return any(token in compact for token in _name_tokens(name))
 
 
 def _names_compatible(left: str, right: str) -> bool:
@@ -209,8 +202,8 @@ def _category_names() -> dict[str, str]:
     }
 
 
-def _fetch_posts(page: int) -> list[dict[str, Any]]:
-    """One page of 2026 posts, oldest first."""
+def _fetch_posts(page: int, *, orderby: str = "id", order: str = "asc") -> list[dict[str, Any]]:
+    """One page of 2026 posts."""
     response = httpx.get(
         POSTS_URL,
         params={
@@ -218,8 +211,8 @@ def _fetch_posts(page: int) -> list[dict[str, Any]]:
             "page": page,
             "after": f"{YEAR}-01-01T00:00:00",
             "before": f"{YEAR + 1}-01-01T00:00:00",
-            "orderby": "id",
-            "order": "asc",
+            "orderby": orderby,
+            "order": order,
             "_fields": "id,date,link,title,excerpt,content,categories,yoast_head_json",
         },
         headers={"User-Agent": "new-biz-finder/1.0"},
@@ -253,10 +246,8 @@ def _article_from_post(
     content = (post.get("content") or {}).get("rendered") or ""
     soup = BeautifulSoup(content, "html.parser")
     paragraphs = soup.find_all("p")
-    lead_text = ""
     lead_links: set[int] = set()
-    for index, paragraph in enumerate(paragraphs[:1]):
-        lead_text = re.sub(r"\s+", " ", paragraph.get_text(" ", strip=True)).strip()
+    for paragraph in paragraphs[:1]:
         lead_links = {id(anchor) for anchor in paragraph.find_all("a")}
 
     links: list[dict[str, Any]] = []
@@ -298,41 +289,105 @@ def _article_from_post(
 
 
 def crawl(*, force: bool = False) -> dict[str, Any]:
-    """Fetch every 2026 post and write index.json and articles.json."""
-    if not force:
-        existing = read_json(source_articles(SOURCE))
-        if isinstance(existing, dict) and existing.get("articles"):
-            return read_json(source_index(SOURCE)) or {}
+    """Fetch every 2026 post incrementally, preserving existing verdicts."""
+    existing_payload = read_json(source_articles(SOURCE)) or {}
+    existing_articles: list[dict[str, Any]] = (
+        list(existing_payload.get("articles") or [])
+        if isinstance(existing_payload, dict) and not force
+        else []
+    )
+    # Keep strictly 2026 articles.
+    by_id: dict[int, dict[str, Any]] = {}
+    for art in existing_articles:
+        art_date = str(art.get("date") or "")
+        if not art_date.startswith(f"{YEAR}-"):
+            continue
+        if isinstance(art.get("id"), int):
+            by_id[art["id"]] = art
 
     total_expected = _expected_total()
+    if not force and by_id and len(by_id) >= total_expected:
+        return read_json(source_index(SOURCE)) or {}
+
     category_names = _category_names()
-    articles: list[dict[str, Any]] = []
+    added = 0
     page = 1
     max_pages = total_expected // PER_PAGE + 5
+    incremental = bool(by_id) and not force
+    orderby, order = ("date", "desc") if incremental else ("id", "asc")
+
     while page <= max_pages:
-        posts = _fetch_posts(page)
+        posts = _fetch_posts(page, orderby=orderby, order=order)
         if not posts:
             break
+        page_new = 0
         for post in posts:
-            articles.append(_article_from_post(post, category_names))
-        print(f"  techcrunch page {page}: {len(articles)} articles", flush=True)
+            pid = post.get("id")
+            pdate = str(post.get("date") or "")
+            if not pdate.startswith(f"{YEAR}-"):
+                continue
+            if isinstance(pid, int) and pid in by_id:
+                continue
+            article = _article_from_post(post, category_names)
+            if isinstance(pid, int):
+                by_id[pid] = article
+            page_new += 1
+            added += 1
+        print(
+            f"  techcrunch page {page} ({orderby}/{order}): +{page_new} new (total={len(by_id)})",
+            flush=True,
+        )
         if len(posts) < PER_PAGE:
+            break
+        if incremental and page_new == 0 and len(by_id) >= total_expected:
+            break
+        if incremental and page_new == 0 and page >= 2:
+            # Stopped seeing new posts; if total still lags, fall back to id-asc gap scan.
             break
         page += 1
 
+    # If incremental still has fewer than expected (e.g., older backfill gaps), sweep ascending.
+    if incremental and len(by_id) < total_expected:
+        page = 1
+        while page <= max_pages:
+            posts = _fetch_posts(page, orderby="id", order="asc")
+            if not posts:
+                break
+            page_new = 0
+            for post in posts:
+                pid = post.get("id")
+                pdate = str(post.get("date") or "")
+                if not pdate.startswith(f"{YEAR}-"):
+                    continue
+                if isinstance(pid, int) and pid in by_id:
+                    continue
+                if isinstance(pid, int):
+                    by_id[pid] = _article_from_post(post, category_names)
+                    page_new += 1
+                    added += 1
+            if page_new:
+                print(f"  techcrunch backfill page {page}: +{page_new} (total={len(by_id)})", flush=True)
+            if len(posts) < PER_PAGE:
+                break
+            page += 1
+
+    articles = sorted(by_id.values(), key=lambda a: (str(a.get("date") or ""), int(a.get("id") or 0)))
+    existing_index = read_json(source_index(SOURCE)) or {}
     index = {
+        **existing_index,
         "source": SOURCE,
         "year": YEAR,
         "api": POSTS_URL,
         "expected_total": total_expected,
         "fetched_total": len(articles),
+        "new_added": added,
         "pages": page,
         "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     write_index(SOURCE, index)
     write_articles(SOURCE, articles)
     print(
-        f"techcrunch: expected {total_expected} posts, fetched {len(articles)}",
+        f"techcrunch: expected {total_expected} posts, total {len(articles)} (+{added} new)",
         flush=True,
     )
     return index
@@ -385,7 +440,7 @@ def _call_llm(
     base_url: str,
     api_key: str,
     model: str,
-    attempts: int = 6,
+    attempts: int = 3,
 ) -> tuple[dict[str, Any] | None, str]:
     """One extraction call. Returns the parsed object and the failure reason.
 
@@ -742,15 +797,26 @@ def extract(
     model = (
         model
         or os.getenv("EXTRACTION_MODEL")
-        or "nvidia/nemotron-3.5-lightning-30b-a3b"
+        or os.getenv("NVIDIA_MODEL")
+        or ""
     )
     if not api_key:
         raise RuntimeError("NVIDIA_API_KEY is not set; the LLM tier cannot run.")
+    if not model:
+        raise RuntimeError(
+            "No extraction model set. Pass --model, set EXTRACTION_MODEL, or set NVIDIA_MODEL "
+            "(pick from live models via `GET /api/models`)."
+        )
 
+    retry_verdicts = {"", "error", "llm_unavailable", "llm_unavailable_no_candidate"}
     pending = [
         article
         for article in articles
-        if force or not (article.get("verdict") or {}).get("verdict")
+        if str(article.get("date") or "").startswith(f"{YEAR}-")
+        and (
+            force
+            or str((article.get("verdict") or {}).get("verdict") or "") in retry_verdicts
+        )
     ]
     print(
         f"techcrunch: {len(articles)} articles, {len(pending)} to classify "
@@ -760,39 +826,40 @@ def extract(
 
     done = 0
     started = time.time()
-    with httpx.Client(timeout=120.0) as client:
-        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-            futures = {
-                pool.submit(
-                    classify, article, client, base_url, api_key, model
-                ): article
-                for article in pending
-            }
-            for future in as_completed(futures):
-                article = futures[future]
-                try:
-                    article["verdict"] = future.result()
-                except Exception as exc:
-                    article["verdict"] = {
-                        "verdict": "error",
-                        "reason": str(exc)[:200],
-                        "company": "",
-                        "domain": "",
-                    }
-                done += 1
-                if done % 200 == 0 or done == len(pending):
-                    elapsed = time.time() - started
-                    rate = done / elapsed if elapsed else 0.0
-                    print(
-                        f"  {done}/{len(pending)} classified "
-                        f"({rate:.1f}/s, {elapsed:.0f}s)",
-                        flush=True,
-                    )
-                    write_articles(SOURCE, articles)
+    with httpx.Client(timeout=25.0) as client, ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = {
+            pool.submit(
+                classify, article, client, base_url, api_key, model
+            ): article
+            for article in pending
+        }
+        for future in as_completed(futures):
+            article = futures[future]
+            try:
+                article["verdict"] = future.result()
+            except Exception as exc:
+                article["verdict"] = {
+                    "verdict": "error",
+                    "reason": str(exc)[:200],
+                    "company": "",
+                    "domain": "",
+                }
+            done += 1
+            if done % 25 == 0 or done == len(pending):
+                elapsed = time.time() - started
+                rate = done / elapsed if elapsed else 0.0
+                print(
+                    f"  {done}/{len(pending)} classified "
+                    f"({rate:.1f}/s, {elapsed:.0f}s)",
+                    flush=True,
+                )
+                write_articles(SOURCE, articles)
 
     records: list[Company] = []
     taken: set[str] = set()
     for article in articles:
+        if not str(article.get("date") or "").startswith(f"{YEAR}-"):
+            continue
         verdict = article.get("verdict") or {}
         for found in verdict.get("companies") or []:
             slug = unique_slug(str(found.get("name") or ""), SOURCE, taken)

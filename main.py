@@ -89,7 +89,7 @@ def run_pipeline(
         for source, adapter in ADAPTERS.items():
             print(f"  {source}:")
             try:
-                adapter.crawl(force=refetch_index)
+                adapter.crawl_with_fallback(force=refetch_index) if hasattr(adapter, "crawl_with_fallback") else adapter.crawl(force=refetch_index)
             except Exception as exc:
                 print(f"  {source}: crawl failed: {exc}")
 

@@ -30,12 +30,43 @@ SOURCE = "yc"
 QUALIFICATION = "YC batch startup"
 
 
-def crawl(*, force: bool = False) -> dict[str, Any]:
-    """Fetch the six tracked Y Combinator batches and write index + raw hits.
+def _discover_batches(app_id: str, api_key: str, years: tuple[str, ...] = ("2026", "2027")) -> list[str]:
+    """Query Algolia facets so no newly added YC batch is ever skipped."""
+    resp = httpx.post(
+        f"https://{app_id.lower()}-dsn.algolia.net/1/indexes/*/queries",
+        json={
+            "requests": [
+                {
+                    "indexName": "YCCompany_By_Launch_Date_production",
+                    "params": 'query=&hitsPerPage=0&facets=["batch"]',
+                }
+            ]
+        },
+        headers={
+            "x-algolia-application-id": app_id,
+            "x-algolia-api-key": api_key,
+            "content-type": "application/json",
+        },
+        timeout=30.0,
+    )
+    if resp.status_code != 200:
+        raise ConnectionError(f"yc algolia facet query failed: HTTP {resp.status_code}")
+    facets = (resp.json().get("results", [{}])[0].get("facets") or {}).get("batch") or {}
+    found = [b for b in facets if any(y in b for y in years)]
+    season_order = {"Winter": 0, "Spring": 1, "Summer": 2, "Fall": 3}
 
-    Returns the index payload describing what was crawled.
-    """
-    response = fetch("https://www.ycombinator.com/companies", force_refetch=force, timeout=20.0)
+    def _sort_key(name: str) -> tuple[str, int, str]:
+        parts = name.split()
+        year = parts[-1] if parts else ""
+        season = parts[0] if parts else ""
+        return (year, season_order.get(season, 9), name)
+
+    return sorted(found, key=_sort_key)
+
+
+def crawl(*, force: bool = False) -> dict[str, Any]:
+    """Fetch every 2026-2027 Y Combinator batch dynamically with full pagination."""
+    response = fetch("https://www.ycombinator.com/companies", force_refetch=True, timeout=20.0)
     if not response.ok:
         raise ConnectionError(f"yc companies page fetch failed: HTTP {response.status}")
     opts_match = re.search(r"window\.AlgoliaOpts\s*=\s*(\{.*?\});", response.text, re.S)
@@ -44,39 +75,47 @@ def crawl(*, force: bool = False) -> dict[str, Any]:
     opts = json.loads(opts_match.group(1))
     app_id = str(opts.get("app") or "45BWZJ1SGC")
     api_key = str(opts.get("key") or "")
-    batches = (
-        "Winter 2026",
-        "Spring 2026",
-        "Summer 2026",
-        "Fall 2026",
-        "Winter 2027",
-        "Summer 2027",
-    )
+    batches = _discover_batches(app_id, api_key)
     hits: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
     per_batch: list[dict[str, Any]] = []
     for batch in batches:
-        params = f"query=&hitsPerPage=1000&page=0&filters=batch%3A%22{batch.replace(' ', '%20')}%22"
-        query_response = httpx.post(
-            f"https://{app_id.lower()}-dsn.algolia.net/1/indexes/*/queries",
-            json={
-                "requests": [
-                    {
-                        "indexName": "YCCompany_By_Launch_Date_production",
-                        "params": params,
-                    }
-                ]
-            },
-            headers={
-                "x-algolia-application-id": app_id,
-                "x-algolia-api-key": api_key,
-                "content-type": "application/json",
-            },
-            timeout=30.0,
-        )
-        if query_response.status_code != 200:
-            raise ConnectionError(f"yc algolia query failed: HTTP {query_response.status_code}")
-        query_body = query_response.json()
-        batch_hits = query_body.get("results", [{}])[0].get("hits") or []
+        batch_hits: list[dict[str, Any]] = []
+        page = 0
+        while True:
+            params = f"query=&hitsPerPage=1000&page={page}&filters=batch%3A%22{batch.replace(' ', '%20')}%22"
+            query_response = httpx.post(
+                f"https://{app_id.lower()}-dsn.algolia.net/1/indexes/*/queries",
+                json={
+                    "requests": [
+                        {
+                            "indexName": "YCCompany_By_Launch_Date_production",
+                            "params": params,
+                        }
+                    ]
+                },
+                headers={
+                    "x-algolia-application-id": app_id,
+                    "x-algolia-api-key": api_key,
+                    "content-type": "application/json",
+                },
+                timeout=30.0,
+            )
+            if query_response.status_code != 200:
+                raise ConnectionError(f"yc algolia query failed: HTTP {query_response.status_code}")
+            res = query_response.json().get("results", [{}])[0]
+            page_hits = res.get("hits") or []
+            for h in page_hits:
+                hid = str(h.get("id") or h.get("slug") or h.get("name") or "")
+                if hid and hid in seen_ids:
+                    continue
+                if hid:
+                    seen_ids.add(hid)
+                batch_hits.append(h)
+            nb_pages = int(res.get("nbPages") or 1)
+            page += 1
+            if page >= nb_pages or not page_hits:
+                break
         hits.extend(batch_hits)
         per_batch.append({"batch": batch, "count": len(batch_hits)})
 

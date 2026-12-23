@@ -421,6 +421,7 @@ def main(reparse: bool = False) -> None:
         companies.append(
             {
                 "slug": art["slug"],
+                "source": "thesaasnews",
                 "article_url": art["url"],
                 "title": art["title"],
                 "date": art.get("date") or "",

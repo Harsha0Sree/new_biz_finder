@@ -279,42 +279,74 @@ def _article_from_url(url: str) -> dict[str, Any]:
     return _parse_page(url, text, slug)
 
 
+_NEWS_URL = f"{_BASE_URL}/news"
+_NEWS_COMPANY_RE = re.compile(r'href="(/companies/[^"?#]+)"')
+
+
 def _company_urls() -> list[str]:
-    """Every startups.gallery company page URL from the sitemap."""
-    response = fetch(_SITEMAP_URL)
+    """Every startups.gallery company page URL from sitemap + /news."""
+    response = fetch(_SITEMAP_URL, force_refetch=True)
     if not response.ok:
         raise ConnectionError(f"startups.gallery sitemap fetch failed: {response.status}")
-    urls = [
-        loc.strip()
-        for loc in _SITEMAP_LOC_RE.findall(response.text)
-        if _COMPANIES_PATH in loc.strip()
-    ]
+    seen: set[str] = set()
+    urls: list[str] = []
+    for loc in _SITEMAP_LOC_RE.findall(response.text):
+        cleaned = loc.strip().rstrip("/")
+        if _COMPANIES_PATH in cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            urls.append(cleaned)
+    try:
+        news_resp = fetch(_NEWS_URL, force_refetch=True)
+        if news_resp.ok:
+            for path in _NEWS_COMPANY_RE.findall(news_resp.text):
+                full = f"{_BASE_URL}{path.rstrip('/')}"
+                if full not in seen:
+                    seen.add(full)
+                    urls.append(full)
+    except Exception:
+        pass
     return urls
 
 
 def crawl(*, force: bool = False) -> dict[str, Any]:
-    """Fetch every startups.gallery company page and write index plus articles."""
-    if not force:
-        existing = read_json(source_articles(SOURCE))
-        if isinstance(existing, dict) and existing.get("articles"):
-            return read_json(source_index(SOURCE)) or {}
+    """Fetch every startups.gallery company page incrementally (+ /news)."""
+    existing_payload = read_json(source_articles(SOURCE))
+    existing_articles: list[dict[str, Any]] = (
+        list(existing_payload.get("articles") or [])
+        if isinstance(existing_payload, dict) and not force
+        else []
+    )
+    by_url: dict[str, dict[str, Any]] = {}
+    for art in existing_articles:
+        u = str(art.get("source_url") or "").rstrip("/")
+        if u:
+            by_url[u] = art
 
     urls = _company_urls()
-    articles: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        for article in pool.map(_article_from_url, urls):
-            articles.append(article)
+    todo = [u for u in urls if u.rstrip("/") not in by_url]
+    if not force and existing_articles and not todo:
+        return read_json(source_index(SOURCE)) or {}
 
+    if todo:
+        print(f"startups_gallery: {len(todo)} new company pages to fetch (existing={len(by_url)})", flush=True)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for article in pool.map(_article_from_url, todo):
+                u = str(article.get("source_url") or "").rstrip("/")
+                if u:
+                    by_url[u] = article
+
+    articles = sorted(by_url.values(), key=lambda a: str(a.get("slug") or ""))
     index = {
         "source": SOURCE,
-        "api": _SITEMAP_URL,
+        "api": f"{_SITEMAP_URL} + {_NEWS_URL}",
         "company_pages": len(urls),
         "fetched_total": len(articles),
+        "new_added": len(todo),
         "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     write_index(SOURCE, index)
     write_articles(SOURCE, articles)
-    print(f"startups_gallery: {len(articles)} companies from {len(urls)} pages", flush=True)
+    print(f"startups_gallery: {len(articles)} companies ({len(todo)} new)", flush=True)
     return index
 
 

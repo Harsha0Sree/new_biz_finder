@@ -25,7 +25,7 @@ CONFIDENCE_LEVELS = {"high", "medium", "low"}
 SITE_STATUSES = {"ok", "js_only", "dead", "dead_parked", "error"}
 AGENCY_PLAY_KEYS = ("build_scope", "packaging", "pricing", "first_clients")
 LOCAL_LINK_RE = re.compile(r"\]\(([^)#]+\.md)\)")
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,199}$")
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,199}$")
 
 
 @dataclass
@@ -215,14 +215,14 @@ def validate_companies(payload: Any, report: Report) -> list[dict[str, Any]]:
                 if company.get(key) in (None, ""):
                     report.error(f"corpus.json: {slug} missing {key}")
         round_source = company.get("round_source")
-        if round_source not in (None, "article", "title"):
+        if round_source not in (None, "", "article", "title"):
             report.error(f"corpus.json: {slug} has bad round_source {round_source!r}")
-        if not company.get("round_field") and round_source not in ("title", None):
+        if company.get("source") == SOURCE_TBSAASNEWS and not company.get("round_field") and round_source not in ("title", None):
             report.error(
                 f"corpus.json: {slug} has no round_field and did not infer one "
                 "from the title"
             )
-        if round_source == "title" and parse_round(str(company.get("title") or "")).kind in (
+        if source == SOURCE_TBSAASNEWS and round_source == "title" and parse_round(str(company.get("title") or "")).kind in (
             "unlabeled",
             "other-series",
         ):

@@ -98,7 +98,11 @@ def merge_sources(
         for record in records:
             company = dict(record)
             company.setdefault("source", source)
-            domain = str(company.get("domain") or "")
+            raw_domain = str(company.get("domain") or "").lower().removeprefix("www.")
+            domain = "" if raw_domain in {
+                "producthunt.com", "ycombinator.com", "startups.gallery",
+                "techcrunch.com", "github.com", "linkedin.com", "x.com", "twitter.com",
+            } else raw_domain
             name = normalize_name(str(company.get("company") or ""))
             winner = by_domain.get(domain) if domain else None
             if winner is None and name:

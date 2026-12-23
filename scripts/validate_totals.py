@@ -6,7 +6,7 @@ importing scanner.compute, then diffs against data/scored.json.
 
 from __future__ import annotations
 
-from scanner.paths import EVALS, SCORED, source_evals
+from scanner.paths import SCORED, source_evals
 from scanner.storage import read_json
 
 HEADS = [("h1", 0.30), ("h2", 0.35), ("h3", 0.25), ("h4", 0.10)]
