@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "migrate-radix-to-base": {
+      "commit": "b37b8de86abf8da35698ac8a0249118959330ed6",
+      "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe",
+      "skillPath": "skills/migrate-radix-to-base/SKILL.md",
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
+    },
+    "shadcn": {
+      "commit": "05e734641b76aec67a1bed32b0ef9fee28a02047",
+      "computedHash": "d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
+    },
+    "t3-stack": {
+      "commit": "95016dcc7d4387f0b7e8aa2d94e69fe0fad5eca2",
+      "computedHash": "ec8f38c4be37352fd3a51091c0fb212f545d305129c6886572f7fbd78b2e6371",
+      "skillPath": "t3-stack/SKILL.md",
+      "source": "Heldinhow/awesome-opencode-dev-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
