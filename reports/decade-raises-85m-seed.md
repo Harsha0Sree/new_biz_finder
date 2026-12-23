@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/decade-raises-85m-seed/
 - Raised: $85M (~$85,000,000 USD-equiv)
 - Software category: Fintech
-- Lead investor: n/a
+- Lead investor: Benchmark
 - Website: https://decade.com (domain: decade.com)
 - Archetype: `fintech_regtech` — AI-native wealth advisory pairing human advisors with proprietary AI - regulated investment-advice core.
 

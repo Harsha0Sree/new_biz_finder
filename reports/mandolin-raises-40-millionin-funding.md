@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/mandolin-raises-40-millionin-funding/
 - Raised: $40.0M (~$40,000,000 USD-equiv)
 - Software category: AI-powered Healthcare Automation
-- Lead investor: n/a
+- Lead investor: Kleiner Perkins
 - Website: https://www.mandolin.com/ (domain: mandolin.com)
 - Archetype: `healthtech_bio` — AI automation for specialty-drug access (prior auth, benefits verification, fax processing) in clinics - healthcare admin workflow layer.
 

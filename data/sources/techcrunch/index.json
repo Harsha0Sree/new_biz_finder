@@ -2,9 +2,18 @@
  "source": "techcrunch",
  "year": 2026,
  "api": "https://techcrunch.com/wp-json/wp/v2/posts",
- "expected_total": 5267,
- "fetched_total": 5267,
- "pages": 53,
- "fetched_at": "2026-11-15T07:07:36Z",
- "generated_at": "2026-11-15T07:07:36Z"
+ "expected_total": 5827,
+ "fetched_total": 5827,
+ "pages": 2,
+ "fetched_at": "2026-12-22T10:55:22Z",
+ "generated_at": "2026-11-15T07:07:36Z",
+ "new_added": 22,
+ "verdicts": {
+  "company_found": 2406,
+  "no_company_qualified": 2146,
+  "no_company_named": 119,
+  "llm_unavailable": 804,
+  "llm_unavailable_no_candidate": 330
+ },
+ "company_count": 3955
 }

@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/maxima-raises-41-million-in-funding/
 - Raised: $41.0M (~$41,000,000 USD-equiv)
 - Software category: Accounting Automation / AI Agents
-- Lead investor: n/a
+- Lead investor: Kleiner Perkins
 - Website: https://www.maxima.ai/ (domain: maxima.ai)
 - Archetype: `vertical_ai_saas` — Agentic AI for enterprise accounting (month-end close, reconciliation, JE automation) - finance-back-office vertical.
 

@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/h-raises-220-million-in-seed-round/
 - Raised: $220.0M (~$220,000,000 USD-equiv)
 - Software category: AI Agents
-- Lead investor: n/a
+- Lead investor: Accel
 - Website: https://www.hcompany.ai/ (domain: hcompany.ai)
 - Archetype: `ai_infra_devtools` — Paris AGI lab building 'frontier action models' - autonomous agents that automate human worker tasks.
 

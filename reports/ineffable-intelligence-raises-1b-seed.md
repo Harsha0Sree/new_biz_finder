@@ -5,8 +5,8 @@
 ## Funding & Identity
 - Article: https://www.thesaasnews.com/news/ineffable-intelligence-raises-1b-seed/
 - Raised: $1B (~$1,000,000,000 USD-equiv)
-- Software category: 
-- Lead investor: n/a
+- Software category: AI
+- Lead investor: Sequoia Capital
 - Website: https://ineffable.ai (domain: ineffable.ai)
 - Archetype: `ai_infra_devtools` — Reinforcement-learning superintelligence research lab founded by David Silver (AlphaGo), explicitly pre-product.
 

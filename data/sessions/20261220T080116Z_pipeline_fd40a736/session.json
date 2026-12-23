@@ -1,0 +1,13 @@
+{
+  "session_id": "20261220T080116Z_pipeline_fd40a736",
+  "kind": "pipeline",
+  "status": "completed",
+  "created_at": "2026-12-20T08:01:16Z",
+  "updated_at": "2026-12-20T08:01:16Z",
+  "sources": [],
+  "counts": {},
+  "meta": {
+    "action": "corpus",
+    "source": "all"
+  }
+}

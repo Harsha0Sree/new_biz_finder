@@ -1,0 +1,30 @@
+{
+  "session_id": "20261222T031455Z_council_bc431db6",
+  "models": [
+    "opencode:opencode/big-pickle",
+    "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
+  ],
+  "chair_model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+  "enable_critique_round": true,
+  "timeout_s": 60,
+  "count": 1,
+  "per_source": {
+    "thesaasnews": 1
+  },
+  "completed_at": "2026-12-22T03:15:55Z",
+  "results": [
+    {
+      "source": "thesaasnews",
+      "slug": "corma-raises-60m-seed",
+      "company": "Corma",
+      "median_score": null,
+      "mean_score": null,
+      "spread": 0,
+      "verified_judges": 0,
+      "total_judges": 2,
+      "consensus_verdict": "",
+      "total_cost": 0.0,
+      "evaluated_at": "2026-12-22T03:15:55Z"
+    }
+  ]
+}

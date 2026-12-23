@@ -1,0 +1,28 @@
+{
+  "session_id": "20261220T072321Z_council_ddcf4b46",
+  "models": [
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"
+  ],
+  "chair_model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+  "enable_critique_round": false,
+  "count": 1,
+  "per_source": {
+    "producthunt": 1
+  },
+  "completed_at": "2026-12-20T07:25:21Z",
+  "results": [
+    {
+      "source": "producthunt",
+      "slug": "producthunt-fundraisly",
+      "company": "Fundraisly",
+      "median_score": null,
+      "mean_score": null,
+      "spread": 0,
+      "verified_judges": 0,
+      "total_judges": 1,
+      "consensus_verdict": "",
+      "total_cost": 0.0,
+      "evaluated_at": "2026-12-20T07:25:21Z"
+    }
+  ]
+}

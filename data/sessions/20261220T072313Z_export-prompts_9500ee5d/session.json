@@ -1,0 +1,24 @@
+{
+  "session_id": "20261220T072313Z_export-prompts_9500ee5d",
+  "kind": "export-prompts",
+  "status": "completed",
+  "created_at": "2026-12-20T07:23:13Z",
+  "updated_at": "2026-12-20T07:23:20Z",
+  "sources": [
+    "producthunt",
+    "startups_gallery",
+    "thesaasnews",
+    "yc"
+  ],
+  "counts": {
+    "startups_gallery": 1265,
+    "yc": 855,
+    "thesaasnews": 209,
+    "producthunt": 1
+  },
+  "meta": {
+    "year": "2026",
+    "total": 2330,
+    "total_exported": 2330
+  }
+}

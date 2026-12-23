@@ -5,7 +5,7 @@
 ## Funding & Identity
 - Article: https://www.thesaasnews.com/news/sarvam-ai-raises-41-million-in-funding/
 - Raised: $41.0M (~$41,000,000 USD-equiv)
-- Software category: 
+- Software category: AI
 - Lead investor: Series A: Lightspeed Seed: Lightspeed and Peak XV Partners
 - Website: https://www.sarvam.ai/ (domain: sarvam.ai)
 - Archetype: `ai_infra_devtools` — India-focused full-stack GenAI: Indic-language LLMs with voice-first interfaces - national-model lab.

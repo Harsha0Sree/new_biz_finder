@@ -1,0 +1,58 @@
+{
+  "session_id": "20261222T031455Z_council_bc431db6",
+  "source": "thesaasnews",
+  "slug": "corma-raises-60m-seed",
+  "company": "Corma",
+  "domain": "corma.ai",
+  "website": "https://corma.ai",
+  "round_field": "Seed",
+  "raised_raw": "$60M",
+  "usd_equivalent": 60000000.0,
+  "models": [
+    "opencode:opencode/big-pickle",
+    "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
+  ],
+  "chair_model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+  "verified_judges": 0,
+  "total_judges": 2,
+  "mean_score": null,
+  "median_score": null,
+  "min_score": null,
+  "max_score": null,
+  "spread": 0,
+  "consensus_verdict": "",
+  "total_cost": 0.0,
+  "judges": [
+    {
+      "model": "opencode:opencode/big-pickle",
+      "backend": "opencode",
+      "status": "error",
+      "error": "timeout after 60s",
+      "raw_response": "",
+      "parsed": null,
+      "score": null,
+      "verdict": "",
+      "tokens": {},
+      "cost": 0.0,
+      "latency_s": 60.07,
+      "opencode_session_id": null
+    },
+    {
+      "model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+      "backend": "nvidia",
+      "status": "error",
+      "error": "HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+      "raw_response": "",
+      "parsed": null,
+      "score": null,
+      "verdict": "",
+      "tokens": {},
+      "cost": 0.0,
+      "latency_s": 0.24,
+      "opencode_session_id": null
+    }
+  ],
+  "chair_synthesis": null,
+  "chair_note": "Chair synthesis skipped (need at least 2 verified judges, got 0).",
+  "evaluated_at": "2026-12-22T03:15:55Z"
+}

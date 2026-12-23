@@ -1,7 +1,7 @@
 # Master Ranking — Seed-Round Agency Opportunities
 
 **67 companies evaluated** | Tiers: A=0 (build now), B=3, C=38, D=26 (skip)
-**Generated**: 2026-11-05 04:47:40 UTC
+**Generated**: 2026-12-22 11:09:54 UTC
 
 | Rank | Company | Domain | Category | Raised (USD-eq) | Archetype | Total | Tier | One-line thesis |
 |---|---|---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@
 | 25 | [Descope, Inc.](descope-raises-53-million-in-seed-round.md) | descope.com | Authentication and User Manage | $53.0M | ai_infra_devtools | **59.64** C | Partial functionality: passwordless/SSO migrations and custom user-management portals for mid-market apps on O... |
 | 26 | [Antithesis Operations, LLC.](antithesis-raises-47-million-in-seed-round.md) | antithesis.com | Quality Assurance Software | $47.0M | ai_infra_devtools | **58.8** C | Partial functionality: 'chaos/QA engineering' service - property-based and fuzz test harnesses plus CI quality... |
 | 27 | [Poetiq](poetiq-raises-45-8-million-in-seed-round.md) | poetiq.ai | AI Meta-System / Reasoning Eng | $45.8M | ai_infra_devtools | **58.53** C | Partial functionality: multi-step reasoning agents for specific hard workflows (claims adjudication prep, cont... |
-| 28 | [Sarvam AI](sarvam-ai-raises-41-million-in-funding.md) | sarvam.ai | - | $41.0M | ai_infra_devtools | **58.42** C | Partial functionality: vernacular voice/chat agents (Hindi, Tamil, Telugu, Bengali) for Indian enterprise CX o... |
+| 28 | [Sarvam AI](sarvam-ai-raises-41-million-in-funding.md) | sarvam.ai | AI | $41.0M | ai_infra_devtools | **58.42** C | Partial functionality: vernacular voice/chat agents (Hindi, Tamil, Telugu, Bengali) for Indian enterprise CX o... |
 | 29 | [Sycamore Labs, Inc.](sycamore-raises-65-million-seed-round.md) | sycamore.so | Enterprise AI Agent Operating  | $65.0M | ai_infra_devtools | **58.1** C | Partial functionality: AgentOps-as-a-service - deploy, observe, and govern client AI-agent fleets using OSS tr... |
 | 30 | [H.AI SAS](h-raises-220-million-in-seed-round.md) | hcompany.ai | AI Agents | $220.0M | ai_infra_devtools | **57.96** C | Partial functionality: vertical workflow agents (invoice processing, report generation, CRM hygiene) built on ... |
 | 31 | [Vega](vega-secures-65-million-in-funding.md) | vega.io | Cybersecurity / Security Analy | $65.0M | vertical_ai_saas | **57.66** C | Partial functionality: 'investigate-your-security-data-with-AI' service - deploy an LLM investigation copilot ... |
@@ -63,7 +63,7 @@
 | 56 | [Veeda AI](veeda-ai-raises-90m-seed.md) | veeda.ai | Artificial Intelligence | $90.0M | ai_infra_devtools | **35.86** D | No clone path for the world-model core. Adjacent scope: synthetic-data and simulation-test harnesses for robot... |
 | 57 | [Enigma](enigma-raises-71m-seed.md) | enigma.inc | Artificial Intelligence and Ro | $71.0M | ai_infra_devtools | **34.32** D | No clone path for robotics foundation models. Adjacent scope: ROS/robot fleet data-pipeline and simulation-tes... |
 | 58 | [Bioptimus](bioptimus-raises-35-million-in-seed-round.md) | bioptimus.com | AI Bioscience | $35.0M | healthtech_bio | **33.14** D | No clone path. Adjacent scope limited to generic bioinformatics/pipeline engineering for genomics startups - r... |
-| 59 | [Ineffable Intelligence](ineffable-intelligence-raises-1b-seed.md) | ineffable.ai | - | $1,000.0M | ai_infra_devtools | **31.53** D | None viable. No partial functionality can be derived from pre-product RL research; adjacent option is generic ... |
+| 59 | [Ineffable Intelligence](ineffable-intelligence-raises-1b-seed.md) | ineffable.ai | AI | $1,000.0M | ai_infra_devtools | **31.53** D | None viable. No partial functionality can be derived from pre-product RL research; adjacent option is generic ... |
 | 60 | [Daydream](daydream-raises-50-million-in-seed-round.md) | daydream.ing | Product Search and Discovery | $50.0M | other | **14.52** D (gates: G4) | Partial functionality: AI product-discovery layers for mid-market fashion/lifestyle retailers - semantic searc... |
 | 61 | [Monogram](monogram-raises-40m-seed.md) | monogram.ai | Artificial Intelligence | $40.0M | other | **14.1** D (gates: G4) | Partial functionality: generative-UI overlays for specific enterprise workflows (analytics dashboards that ass... |
 | 62 | [Tranch, Inc.](tranch-raises-100-million-in-seed-round.md) | tranch.com | B2B buy-now-pay-later (BNPL) p | $100.0M | fintech_regtech | **7.79** D (gates: G2) | Unlicensed partial scope: invoice-checkout and installment-UX layers for SaaS/marketplace clients (using licen... |

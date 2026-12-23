@@ -1,8 +1,9 @@
 {
  "source": "startups_gallery",
- "api": "https://startups.gallery/sitemap.xml",
- "company_pages": 1374,
- "fetched_total": 1374,
- "fetched_at": "2026-11-15T08:16:46Z",
- "generated_at": "2026-11-15T08:16:46Z"
+ "api": "https://startups.gallery/sitemap.xml + https://startups.gallery/news",
+ "company_pages": 1385,
+ "fetched_total": 1388,
+ "new_added": 1,
+ "fetched_at": "2026-12-22T03:19:17Z",
+ "generated_at": "2026-12-22T03:19:17Z"
 }

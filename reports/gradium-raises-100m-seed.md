@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/gradium-raises-100m-seed/
 - Raised: $100M (~$100,000,000 USD-equiv)
 - Software category: Artificial Intelligence
-- Lead investor: n/a
+- Lead investor: Kleiner Perkins
 - Website: https://gradium.ai (domain: gradium.ai)
 - Archetype: `ai_infra_devtools` — Kyutai spin-out building ultra-low-latency speech/audio foundation models - model research core.
 

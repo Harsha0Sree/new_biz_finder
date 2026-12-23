@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/humans-raises-480m-seed-at-4-48b-valuation/
 - Raised: $480.0M (~$480,000,000 USD-equiv)
 - Software category: AI / Collaboration Tools
-- Lead investor: n/a
+- Lead investor: Felicis
 - Website: https://humansand.ai/ (domain: humansand.ai)
 - Archetype: `ai_infra_devtools` — Human-centric frontier AI lab doing multi-agent RL/memory/planning research; pre-product manifesto site.
 

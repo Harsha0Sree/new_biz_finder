@@ -6,7 +6,7 @@
 - Article: https://www.thesaasnews.com/news/tenzai-raises-75m-seed/
 - Raised: $75M (~$75,000,000 USD-equiv)
 - Software category: Cybersecurity
-- Lead investor: n/a
+- Lead investor: Greylock Partners, Battery Ventures, Lux Capital
 - Website: https://www.tenzai.com (domain: tenzai.com)
 - Archetype: `vertical_ai_saas` — Autonomous offensive-security (AI hacker) platform for enterprise code and AI apps - established pentest category, AI-native.
 
