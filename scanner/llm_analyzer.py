@@ -37,7 +37,6 @@ from scanner.paths import (
     SOURCE_TBSAASNEWS,
     TEXT,
     source_evals,
-    source_llm_evals,
 )
 from scanner.storage import read_json, write_json, write_text
 
@@ -54,10 +53,12 @@ DEFAULT_PROMPT_PATH = DEFAULT_PROMPT
 SUMMARY_PATH = LLM_SUMMARY
 
 MAX_CONTEXT_CHARS = 60_000
+EXPORT_CONTEXT_CHARS = 180_000
+EXPORT_SITE_PAGE_LIMIT = 15_000
 ARTICLE_LIMIT = 20_000
 SOURCE_LIMIT = 6_000
 SITE_PAGE_LIMIT = 5_000
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,199}$")
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,199}$")
 UNTRUSTED_OPEN = "<untrusted_web_content>"
 UNTRUSTED_CLOSE = "</untrusted_web_content>"
 _UNTRUSTED_TAG_RE = re.compile(r"<\s*/?\s*untrusted_web_content\b[^>]*>", re.IGNORECASE)
@@ -192,6 +193,7 @@ def _source_label(company: dict[str, Any]) -> str:
 def assemble_company_context(
     company: dict[str, Any],
     max_chars: int = MAX_CONTEXT_CHARS,
+    page_limit: int = SITE_PAGE_LIMIT,
 ) -> str:
     """Assemble one company's evidence into a bounded, isolated context.
 
@@ -230,15 +232,28 @@ def assemble_company_context(
         else None
     )
 
+    boilerplate_re = re.compile(
+        r"(we use cookies|accept all cookies|manage cookie|cookie preferences|"
+        r"privacy policy|terms of service|terms and conditions|all rights reserved|"
+        r"subscribe to our newsletter|sign up for updates)",
+        re.IGNORECASE,
+    )
     site_texts: list[tuple[str, str]] = []
     if domain:
         for path in sorted(ARTICLE_TEXT_DIR.glob(f"site__{domain}__*.txt")):
             name = path.stem.replace(f"site__{domain}__", "")
-            content = path.read_text(encoding="utf-8", errors="replace").strip()
+            raw_site = path.read_text(encoding="utf-8", errors="replace")
+            content = "\n".join(
+                ln.strip()
+                for ln in raw_site.splitlines()
+                if ln.strip() and not boilerplate_re.search(ln)
+            ).strip()
             if content:
                 site_texts.append((name, content))
 
     pricing, site_status = _site_pricing(company)
+    site_entry = (load_sites().get(domain) or {}) if domain else {}
+    funding_mentions = list(site_entry.get("site_funding_mentions") or [])
 
     sections: list[str] = []
     sections.append(f"# Company Analysis Target: {_safe_scalar(company.get('company'))}")
@@ -284,14 +299,25 @@ def assemble_company_context(
         sections.append(f"- **Batch**: {_safe_scalar(company.get('batch'))}")
     if company.get("upvotes"):
         sections.append(f"- **Product Hunt Upvotes**: {int(company['upvotes']):,}")
+    if company.get("comments_count"):
+        sections.append(f"- **Product Hunt Comments**: {int(company['comments_count']):,}")
     if company.get("employee_range"):
         sections.append(f"- **Employee Range**: {_safe_scalar(company.get('employee_range'))}")
     if company.get("work_type"):
         sections.append(f"- **Work Type**: {_safe_scalar(company.get('work_type'))}")
     if company.get("location"):
         sections.append(f"- **Location**: {_safe_scalar(company.get('location'))}")
+    if company.get("also_in_sources"):
+        others = ", ".join(_safe_scalar(s, cap=40) for s in company["also_in_sources"])
+        sections.append(f"- **Also Tracked In**: {others}")
+    if funding_mentions:
+        sections.append("- **Funding & Backer Mentions (on Website)**:")
+        for mention in funding_mentions[:8]:
+            sections.append(f"  - {_safe_scalar(mention, cap=240)}")
     if site_status:
         sections.append(f"- **Website Fetch Status**: {_safe_scalar(site_status)}")
+    if site_texts:
+        sections.append(f"- **Website Pages Captured**: {len(site_texts)}")
     if source_url:
         sections.append(f"- **Original Source / Press Release URL**: {_safe_scalar(source_url, cap=500)}")
     sections.append("")
@@ -327,16 +353,70 @@ def assemble_company_context(
         sections.append(_untrusted(_clip(source_text.strip(), SOURCE_LIMIT)))
         sections.append("")
 
-    sections.append("## Scraped Company Website Content")
-    if site_texts:
-        for page_name, text in site_texts:
-            sections.append(f"### Subpage: /{_safe_scalar(page_name, cap=60)}")
-            sections.append(_untrusted(_clip(text, SITE_PAGE_LIMIT)))
+    home_pages: list[tuple[str, str]] = []
+    pricing_pages: list[tuple[str, str]] = []
+    review_pages: list[tuple[str, str]] = []
+    case_pages: list[tuple[str, str]] = []
+    about_pages: list[tuple[str, str]] = []
+    press_pages: list[tuple[str, str]] = []
+    product_pages: list[tuple[str, str]] = []
+    other_pages: list[tuple[str, str]] = []
+    for page_name, text in site_texts:
+        pl = page_name.lower()
+        if pl == "home":
+            home_pages.append((page_name, text))
+        elif "pricing" in pl:
+            pricing_pages.append((page_name, text))
+        elif any(k in pl for k in ("review", "testimonial", "feedback", "wall_of_love", "compare", "alternative")):
+            review_pages.append((page_name, text))
+        elif any(k in pl for k in ("case_stud", "customer", "stories", "results", "use_case")):
+            case_pages.append((page_name, text))
+        elif any(k in pl for k in ("about", "company", "team", "leadership", "investor", "career", "jobs", "contact")):
+            about_pages.append((page_name, text))
+        elif any(k in pl for k in ("press", "news", "blog", "changelog")):
+            press_pages.append((page_name, text))
+        elif any(k in pl for k in ("product", "feature", "solution", "platform", "tech", "how_it_works", "overview", "doc", "integration", "security", "developer", "service", "faq")):
+            product_pages.append((page_name, text))
+        else:
+            other_pages.append((page_name, text))
+
+    def _emit_group(heading: str, pages: list[tuple[str, str]], empty_note: str) -> None:
+        sections.append(f"## {heading}")
+        if not pages:
+            sections.append(empty_note)
             sections.append("")
-    else:
-        sections.append(
-            "No website content available (site unreachable, bot-blocked, or no domain provided)."
-        )
+            return
+        for page_name, text in pages:
+            label_path = "/" if page_name == "home" else f"/{_safe_scalar(page_name, cap=80)}"
+            sections.append(f"### Subpage: {label_path}")
+            sections.append(_untrusted(_clip(text, page_limit)))
+            sections.append("")
+
+    if home_pages:
+        _emit_group("Homepage", home_pages, "")
+    _emit_group(
+        "Product & How It Works",
+        product_pages,
+        "No product page content cached yet (site unreachable, bot-blocked, or not yet fetched).",
+    )
+    if pricing_pages:
+        _emit_group("Pricing Page Evidence", pricing_pages, "")
+    if about_pages:
+        _emit_group("About, Team & Backers", about_pages, "")
+    _emit_group(
+        "Case Studies & Customers",
+        case_pages,
+        "No case study or customer pages found on website.",
+    )
+    _emit_group(
+        "User Reviews & Feedback",
+        review_pages,
+        "No review or testimonial pages found on website.",
+    )
+    if press_pages:
+        _emit_group("Press, News & Blog", press_pages, "")
+    if other_pages:
+        _emit_group("Other Website Pages", other_pages, "")
     sections.append("")
 
     instructions = [

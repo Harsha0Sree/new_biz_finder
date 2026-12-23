@@ -1,23 +1,33 @@
-"""Export all formatted LLM user prompts for the companies in the corpus.
+"""Export all formatted company MD dossiers for every company in the corpus.
 
-Saves each company's exact LLM prompt into data/company_prompts/<source>/<slug>.md,
-along with a per-source INDEX.md and a top-level manifest.json.
+Saves each company's full dossier (funding rounds, amount raised, backers,
+and all scraped website pages) into BOTH:
+- `data/company_prompts/<source>/<slug>.md` (latest view for API/UI)
+- `data/sessions/<session_id>/<source>/prompts/<slug>.md` (segregated run snapshot)
 """
 
 from __future__ import annotations
 
 import time
 
-from scanner.llm_analyzer import assemble_company_context, get_pipeline_companies
-from scanner.paths import COMPANY_PROMPTS, source_prompts
+from scanner.llm_analyzer import (
+    EXPORT_CONTEXT_CHARS,
+    EXPORT_SITE_PAGE_LIMIT,
+    assemble_company_context,
+    get_pipeline_companies,
+)
+from scanner.paths import COMPANY_PROMPTS, session_source_dir, source_prompts
+from scanner.sessions import create_session, record_session_source, update_session
 from scanner.storage import write_json, write_text
 
 
 def export_all_prompts(year: str = "2026") -> list[dict]:
-    """Write one prompt dossier per company, grouped into per-source folders."""
+    """Write one full MD dossier per company, segregated by session and source."""
     COMPANY_PROMPTS.mkdir(parents=True, exist_ok=True)
     companies = get_pipeline_companies(year)
-    print(f"Exporting prompts for {len(companies)} companies to {COMPANY_PROMPTS}/...")
+    session = create_session("export-prompts", meta={"year": year, "total": len(companies)})
+    sid = session["session_id"]
+    print(f"Exporting dossiers for {len(companies)} companies (session={sid})...")
 
     manifest = []
     t0 = time.time()
@@ -32,15 +42,24 @@ def export_all_prompts(year: str = "2026") -> list[dict]:
         category = comp.get("software_category") or ""
         website = comp.get("website") or ""
 
-        prompt_content = assemble_company_context(comp)
+        prompt_content = assemble_company_context(
+            comp,
+            max_chars=EXPORT_CONTEXT_CHARS,
+            page_limit=EXPORT_SITE_PAGE_LIMIT,
+        )
 
         out_dir = source_prompts(source)
         out_dir.mkdir(parents=True, exist_ok=True)
         out_file = out_dir / f"{slug}.md"
         write_text(out_file, prompt_content)
 
+        sess_prompts_dir = session_source_dir(sid, source) / "prompts"
+        sess_prompts_dir.mkdir(parents=True, exist_ok=True)
+        write_text(sess_prompts_dir / f"{slug}.md", prompt_content)
+
         manifest.append({
             "rank": rank,
+            "session_id": sid,
             "source": source,
             "company": name,
             "slug": slug,
@@ -50,6 +69,7 @@ def export_all_prompts(year: str = "2026") -> list[dict]:
             "category": category,
             "website": website,
             "prompt_file": str(out_file.relative_to(COMPANY_PROMPTS.parent.parent)),
+            "session_file": f"data/sessions/{sid}/{source}/prompts/{slug}.md",
             "prompt_chars": len(prompt_content),
         })
 
@@ -64,15 +84,14 @@ def export_all_prompts(year: str = "2026") -> list[dict]:
 
     for source, items in by_source.items():
         lines = [
-            f"# {source} — LLM User Prompts Index",
+            f"# {source} — Company Dossiers Index",
             "",
+            f"**Session**: `{sid}`  ",
             f"**Total Companies**: {len(items)}  ",
             f"**Exported At**: {time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}  ",
             f"**Directory**: `data/company_prompts/{source}/`  ",
             "",
-            "Each file is the exact, isolated user prompt sent to the LLM for one company.",
-            "",
-            "| Rank | Date | Company | Round | Raised (USD) | Category | Prompt File |",
+            "| Rank | Date | Company | Round | Raised (USD) | Category | Dossier File |",
             "|:---:|:---:|:---|:---|:---:|:---|:---|",
         ]
         for item in items:
@@ -82,11 +101,22 @@ def export_all_prompts(year: str = "2026") -> list[dict]:
                 f"{item['round'] or 'n/a'} | {usd_str} | {item['category'] or 'n/a'} | "
                 f"[{item['slug']}.md]({item['slug']}.md) |"
             )
-        write_text(source_prompts(source) / "INDEX.md", "\n".join(lines) + "\n")
+        index_md = "\n".join(lines) + "\n"
+        write_text(source_prompts(source) / "INDEX.md", index_md)
+        write_text(session_source_dir(sid, source) / "prompts" / "INDEX.md", index_md)
+        record_session_source(
+            sid,
+            source,
+            {
+                "count": len(items),
+                "directory": f"data/sessions/{sid}/{source}/prompts",
+                "latest_directory": f"data/company_prompts/{source}",
+            },
+        )
 
+    update_session(sid, status="completed", meta={"total_exported": len(manifest)})
     elapsed = time.time() - t0
-    print(f"\nSuccessfully exported {len(companies)} prompts in {elapsed:.2f}s.")
-    print(f"Manifest: {COMPANY_PROMPTS / 'manifest.json'}")
+    print(f"\nSuccessfully exported {len(companies)} dossiers in {elapsed:.2f}s (session={sid}).")
     return manifest
 
 
